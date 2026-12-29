@@ -1,5 +1,6 @@
 # Dependencies and build scratch
 node_modules/
+node_modules
 .pnpm-store/
 .turbo/
 *.tsbuildinfo
