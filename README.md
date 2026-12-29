@@ -7,8 +7,23 @@ Maintained local OpenCode plugin forks for `maakiopus`. Public repo — no secre
 | Directory | Upstream | Status | Load from |
 |---|---|---|---|
 | `subagent-monitor/` | [Joaquinvesapa/sub-agent-statusline](https://github.com/Joaquinvesapa/sub-agent-statusline) @ `b8132d3f` (v2.1.2) | Fork, baseline copy; local TEAM-sidepanel changes planned | `cli.json` → `.../subagent-monitor/dist/tui.js` |
+| `dcp/` (submodule) | [maakiopus/opencode-dynamic-context-pruning](https://github.com/maakiopus/opencode-dynamic-context-pruning) (fork of [Tarquinen/opencode-dynamic-context-pruning](https://github.com/Tarquinen/opencode-dynamic-context-pruning)) | Pinned at `ebb182c`; own history and upstream PR path | `plugins/opencode-dcp` symlink in config repo |
 | `opencode-revert/` | local original (`tui.ts`) | Maintained here | `cli.json` → `.../opencode-revert/tui.ts` |
 | `opencode-pty-v2.ts` | local wrapper around `opencode-pty@0.4.0` | Maintained here | loaded via `opencode.json` / local plugins |
+
+Clone with submodules:
+
+```sh
+git clone --recurse-submodules git@github.com:maakiopus/opencode-plugins.git
+```
+
+Update the pinned DCP version:
+
+```sh
+git -C dcp fetch origin
+git -C dcp checkout <commit>
+git add dcp && git commit -m "Plugins: bump dcp submodule"
+```
 
 ## Upstream workflow
 

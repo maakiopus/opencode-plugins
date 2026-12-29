@@ -1,4 +1,5 @@
 import { mkdir, writeFile, rm, appendFile } from "node:fs/promises"
+import { createHash } from "node:crypto"
 import path from "node:path"
 import { Plugin } from "@opencode/plugin/tui"
 
@@ -65,13 +66,15 @@ export default Plugin.define({
 async function prune(store: Store, setStore: (m: (d: Store) => void) => Promise<void>) {
   const now = Date.now()
   const keep: RevertMarker[] = []
+  const seen = new Set<string>()
   let changed = false
   for (const item of store.items) {
-    if (now - item.createdAt > 7 * DAY) {
+    if (now - item.createdAt > 7 * DAY || seen.has(item.id)) {
       changed = true
       await rm(dir(item.id), { recursive: true, force: true })
       continue
     }
+    seen.add(item.id)
     keep.push(item)
   }
   if (!changed) return
@@ -101,9 +104,15 @@ async function saveBackup(ctx: any, store: Store, setStore: (m: (d: Store) => vo
   if (store.items.some((x) => x.sessionID === sessionID && x.boundary.messageID === revert.messageID)) return
   await dbg(`backup start session=${sessionID} boundary=${revert.messageID}`)
 
-  const id = makeID("rev")
+  // Deterministic id + exclusive mkdir = atomic cross-TUI dedupe.
+  const id = markerID(sessionID, revert.messageID)
   const out = dir(id)
-  await mkdir(out, { recursive: true })
+  try {
+    await mkdir(out)
+  } catch (err: any) {
+    if (err?.code === "EEXIST") return
+    throw err
+  }
 
   const exported = await ctx.client.experimental.session.export({ sessionID }).catch((err: any) => {
     dbg(`export error: ${errText(err)}`)
@@ -184,11 +193,9 @@ async function discardBackup(store: Store, setStore: (m: (d: Store) => void) => 
   await dbg(`cleared session=${sessionID} id=${victim.id}`)
 }
 
-function makeID(prefix: string) {
-  const chars = "abcdefghijklmnopqrstuvwxyz0123456789"
-  let out = ""
-  for (let i = 0; i < 16; i++) out += chars[Math.floor(Math.random() * chars.length)]
-  return `${prefix}_${out}`
+function markerID(sessionID: string, messageID: string) {
+  const hash = createHash("sha1").update(`${sessionID}:${messageID}`).digest("hex").slice(0, 16)
+  return `rev_${hash}`
 }
 
 function errText(err: any) {

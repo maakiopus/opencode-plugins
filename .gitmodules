@@ -1,0 +1,4 @@
+[submodule "dcp"]
+	path = dcp
+	url = https://github.com/maakiopus/opencode-dynamic-context-pruning.git
+	branch = master
