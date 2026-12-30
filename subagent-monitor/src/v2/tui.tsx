@@ -24,7 +24,6 @@ import {
   CURSOR_MARKER,
   FOCUS_INDICATOR,
   LABEL_INDENT,
-  LABEL_WIDTH,
   SIDEBAR_ARROW_COLLAPSED,
   SIDEBAR_ARROW_EXPANDED,
   labelFor,
@@ -58,9 +57,9 @@ import {
   type TeamStatus,
 } from "./team.js";
 
-// The V2 `sidebar.content` slot publishes no width, so the row budget is a
-// constant sized to the sidebar's inner area (about 36 columns at the host
-// default). Rows wrap themselves instead of letting the renderer break a line
+// The V2 `sidebar.content` slot publishes no width, so the rendered box width
+// is observed via `ref` and polled on the tick timer; rows wrap themselves
+// instead of letting the renderer break a line
 // at an arbitrary column.
 const REFRESH_COALESCE_MS = 200;
 const ELAPSED_TICK_MS = 1000;
@@ -88,6 +87,18 @@ const state: MonitorState = { context: null, prefs: null, setPrefs: null };
 
 const [tick, setTick] = createSignal(0);
 const [focused, setFocused] = createSignal(false);
+const [sidebarWidth, setSidebarWidth] = createSignal<number>(34);
+let sidebarAnchor: { width?: unknown } | undefined;
+
+function observeSidebarWidth(node: { width?: unknown } | undefined): void {
+  if (!node) return;
+  sidebarAnchor = node;
+  const width = node.width;
+  if (typeof width === "number" && Number.isFinite(width) && width > 0) {
+    const rounded = Math.round(width);
+    if (rounded !== untrack(sidebarWidth)) setSidebarWidth(rounded);
+  }
+}
 // The cursor follows a session ID; `lastIndex` is only the fallback position
 // when the selected session leaves the visible rows.
 const [selectedID, setSelectedID] = createSignal<string | undefined>(undefined);
@@ -428,7 +439,10 @@ function SidebarSubagents(props: { sessionID: string }) {
 
   const [now, setNow] = createSignal(Date.now());
   createEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), ELAPSED_TICK_MS);
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      observeSidebarWidth(sidebarAnchor);
+    }, ELAPSED_TICK_MS);
     onCleanup(() => clearInterval(timer));
   });
 
@@ -485,7 +499,7 @@ function SidebarSubagents(props: { sessionID: string }) {
   // Always rendered, even with zero subagents: the monitor keeps a visible
   // sidebar presence and the counters stay readable at a glance.
   return (
-    <box flexDirection="column">
+    <box flexDirection="column" ref={observeSidebarWidth}>
       {/* V1 parity: the header works as a clickable tab that collapses/expands
           the list without requiring keyboard focus. */}
       <box flexDirection="row" onMouseDown={toggleExpanded}>
@@ -509,7 +523,8 @@ function SidebarSubagents(props: { sessionID: string }) {
       <Show when={state.prefs?.expanded}>
         <For each={visible()}>
           {(item, i) => {
-            const labelLines = () => wrapLabel(labelFor(item), LABEL_WIDTH, 2);
+            const labelLines = () =>
+              wrapLabel(labelFor(item), Math.max(14, sidebarWidth() - 4), 2);
             const model = () => modelLine(item);
             const isCursor = () => focused() && cursorIndex() === i();
             // Hover brightens the row; only the keyboard cursor gets the marker.
@@ -615,6 +630,10 @@ function SidebarTeam(props: { sessionID: string }) {
   });
   const synced = new Set<string>();
   createEffect(() => {
+    tick();
+    observeSidebarWidth(sidebarAnchor);
+  });
+  createEffect(() => {
     const store = context.data.session as unknown as {
       permission?: { sync(id: string): Promise<unknown> };
       form?: { sync(id: string): Promise<unknown> };
@@ -628,7 +647,7 @@ function SidebarTeam(props: { sessionID: string }) {
   });
 
   return (
-    <box flexDirection="column">
+    <box flexDirection="column" ref={observeSidebarWidth}>
       <box flexDirection="row" onMouseDown={toggleTeamExpanded}>
         <text fg={themeColor("header")}>
           {`${state.prefs?.teamExpanded ? SIDEBAR_ARROW_EXPANDED : SIDEBAR_ARROW_COLLAPSED} Team`}
@@ -651,10 +670,14 @@ function SidebarTeam(props: { sessionID: string }) {
         </box>
       </Show>
       <Show when={state.prefs?.teamExpanded}>
+        <Show when={visible().length === 0}>
+          <text fg={themeColor("muted")}>{"  No active team sessions"}</text>
+        </Show>
         <For each={visible()}>
           {(row) => {
             const color = () => teamColor(row.status);
-            const title = () => wrapLabel(row.title, LABEL_WIDTH - 8, 1)[0] ?? "";
+            const title = () =>
+              wrapLabel(row.title, Math.max(10, sidebarWidth() - 8), 1)[0] ?? "";
             return (
               <box
                 flexDirection="row"

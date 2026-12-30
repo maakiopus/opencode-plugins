@@ -5,6 +5,7 @@ import { insertNode as _$insertNode } from "@opentui/solid";
 import { createComponent as _$createComponent } from "@opentui/solid";
 import { effect as _$effect } from "@opentui/solid";
 import { insert as _$insert } from "@opentui/solid";
+import { use as _$use } from "@opentui/solid";
 import { setProp as _$setProp } from "@opentui/solid";
 import { createElement as _$createElement } from "@opentui/solid";
 import { Plugin, usePlugin } from "@opencode/plugin/tui";
@@ -343,6 +344,17 @@ var state = {
 };
 var [tick, setTick] = createSignal(0);
 var [focused, setFocused] = createSignal(false);
+var [sidebarWidth, setSidebarWidth] = createSignal(34);
+var sidebarAnchor;
+function observeSidebarWidth(node) {
+  if (!node) return;
+  sidebarAnchor = node;
+  const width = node.width;
+  if (typeof width === "number" && Number.isFinite(width) && width > 0) {
+    const rounded = Math.round(width);
+    if (rounded !== untrack(sidebarWidth)) setSidebarWidth(rounded);
+  }
+}
 var [selectedID, setSelectedID] = createSignal(void 0);
 var [lastIndex, setLastIndex] = createSignal(0);
 var [activeSessionID, setActiveSessionID] = createSignal(void 0);
@@ -587,7 +599,10 @@ function SidebarSubagents(props) {
   });
   const [now, setNow] = createSignal(Date.now());
   createEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), ELAPSED_TICK_MS);
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      observeSidebarWidth(sidebarAnchor);
+    }, ELAPSED_TICK_MS);
     onCleanup(() => clearInterval(timer));
   });
   const cursorIndex = createMemo(() => selectionIndex(visible(), selectedID(), lastIndex()));
@@ -639,6 +654,8 @@ function SidebarSubagents(props) {
     var _el$ = _$createElement("box"), _el$2 = _$createElement("box"), _el$3 = _$createElement("text"), _el$5 = _$createElement("box"), _el$6 = _$createElement("text"), _el$7 = _$createElement("text"), _el$9 = _$createElement("text"), _el$0 = _$createElement("text"), _el$10 = _$createElement("text");
     _$insertNode(_el$, _el$2);
     _$insertNode(_el$, _el$5);
+    var _ref$ = observeSidebarWidth;
+    typeof _ref$ === "function" ? _$use(_ref$, _el$) : observeSidebarWidth = _el$;
     _$setProp(_el$, "flexDirection", "column");
     _$insertNode(_el$2, _el$3);
     _$setProp(_el$2, "flexDirection", "row");
@@ -687,7 +704,7 @@ function SidebarSubagents(props) {
             return visible();
           },
           children: (item, i) => {
-            const labelLines = () => wrapLabel(labelFor(item), LABEL_WIDTH, 2);
+            const labelLines = () => wrapLabel(labelFor(item), Math.max(14, sidebarWidth() - 4), 2);
             const model = () => modelLine(item);
             const isCursor = () => focused() && cursorIndex() === i();
             const isActive2 = () => isCursor() || hoveredID() === item.id;
@@ -841,6 +858,10 @@ function SidebarTeam(props) {
   });
   const synced = /* @__PURE__ */ new Set();
   createEffect(() => {
+    tick();
+    observeSidebarWidth(sidebarAnchor);
+  });
+  createEffect(() => {
     const store = context.data.session;
     for (const row of visible()) {
       if (synced.has(row.id)) continue;
@@ -852,6 +873,8 @@ function SidebarTeam(props) {
   return (() => {
     var _el$22 = _$createElement("box"), _el$23 = _$createElement("box"), _el$24 = _$createElement("text");
     _$insertNode(_el$22, _el$23);
+    var _ref$2 = observeSidebarWidth;
+    typeof _ref$2 === "function" ? _$use(_ref$2, _el$22) : observeSidebarWidth = _el$22;
     _$setProp(_el$22, "flexDirection", "column");
     _$insertNode(_el$23, _el$24);
     _$setProp(_el$23, "flexDirection", "row");
@@ -916,52 +939,62 @@ function SidebarTeam(props) {
         return state.prefs?.teamExpanded;
       },
       get children() {
-        return [_$createComponent(For, {
+        return [_$createComponent(Show, {
+          get when() {
+            return visible().length === 0;
+          },
+          get children() {
+            var _el$30 = _$createElement("text");
+            _$insertNode(_el$30, _$createTextNode(`  No active team sessions`));
+            _$effect((_$p) => _$setProp(_el$30, "fg", themeColor("muted"), _$p));
+            return _el$30;
+          }
+        }), _$createComponent(For, {
           get each() {
             return visible();
           },
           children: (row) => {
             const color = () => teamColor(row.status);
-            const title = () => wrapLabel(row.title, LABEL_WIDTH - 8, 1)[0] ?? "";
+            const title = () => wrapLabel(row.title, Math.max(10, sidebarWidth() - 8), 1)[0] ?? "";
             return (() => {
-              var _el$32 = _$createElement("box"), _el$33 = _$createElement("text"), _el$34 = _$createElement("text"), _el$35 = _$createElement("text");
-              _$insertNode(_el$32, _el$33);
-              _$insertNode(_el$32, _el$34);
-              _$insertNode(_el$32, _el$35);
-              _$setProp(_el$32, "flexDirection", "row");
-              _$setProp(_el$32, "onMouseDown", (event) => {
+              var _el$34 = _$createElement("box"), _el$35 = _$createElement("text"), _el$36 = _$createElement("text"), _el$37 = _$createElement("text");
+              _$insertNode(_el$34, _el$35);
+              _$insertNode(_el$34, _el$36);
+              _$insertNode(_el$34, _el$37);
+              _$setProp(_el$34, "flexDirection", "row");
+              _$setProp(_el$34, "onMouseDown", (event) => {
                 event.stopPropagation();
                 context.ui.router.navigate({
                   type: "session",
                   sessionID: row.id
                 });
               });
-              _$insert(_el$33, () => ` ${statusSymbol(row.status)} `);
-              _$insert(_el$34, () => `${categoryTag(row.category)} `);
-              _$insert(_el$35, title);
-              _$insert(_el$32, _$createComponent(Show, {
+              _$insert(_el$35, () => ` ${statusSymbol(row.status)} `);
+              _$insert(_el$36, () => `${categoryTag(row.category)} `);
+              _$insert(_el$37, title);
+              _$insert(_el$34, _$createComponent(Show, {
                 get when() {
                   return row.inbox > 0;
                 },
                 get children() {
-                  var _el$36 = _$createElement("text");
-                  _$insert(_el$36, () => ` \u2709${row.inbox}`);
-                  _$effect((_$p) => _$setProp(_el$36, "fg", themeColor("selected"), _$p));
-                  return _el$36;
+                  var _el$38 = _$createElement("text");
+                  _$insert(_el$38, () => ` \u2709${row.inbox}`);
+                  _$effect((_$p) => _$setProp(_el$38, "fg", themeColor("selected"), _$p));
+                  return _el$38;
                 }
               }), null);
               _$effect((_p$) => {
                 var _v$1 = color(), _v$10 = themeColor("muted"), _v$11 = color();
-                _v$1 !== _p$.e && (_p$.e = _$setProp(_el$33, "fg", _v$1, _p$.e));
-                _v$10 !== _p$.t && (_p$.t = _$setProp(_el$34, "fg", _v$10, _p$.t));
-                _v$11 !== _p$.a && (_p$.a = _$setProp(_el$35, "fg", _v$11, _p$.a));
+                _v$1 !== _p$.e && (_p$.e = _$setProp(_el$35, "fg", _v$1, _p$.e));
+                _v$10 !== _p$.t && (_p$.t = _$setProp(_el$36, "fg", _v$10, _p$.t));
+                _v$11 !== _p$.a && (_p$.a = _$setProp(_el$37, "fg", _v$11, _p$.a));
                 return _p$;
               }, {
                 e: void 0,
                 t: void 0,
                 a: void 0
               });
-              return _el$32;
+              return _el$34;
             })();
           }
         }), _$createComponent(Show, {
@@ -969,15 +1002,15 @@ function SidebarTeam(props) {
             return hidden() > 0 || filter() === "all";
           },
           get children() {
-            var _el$30 = _$createElement("box"), _el$31 = _$createElement("text");
-            _$insertNode(_el$30, _el$31);
-            _$setProp(_el$30, "onMouseDown", toggleTeamFilter);
-            _$insert(_el$31, (() => {
+            var _el$32 = _$createElement("box"), _el$33 = _$createElement("text");
+            _$insertNode(_el$32, _el$33);
+            _$setProp(_el$32, "onMouseDown", toggleTeamFilter);
+            _$insert(_el$33, (() => {
               var _c$ = _$memo(() => filter() === "all");
               return () => _c$() ? "  show less" : `  +${hidden()} view more`;
             })());
-            _$effect((_$p) => _$setProp(_el$31, "fg", themeColor("muted"), _$p));
-            return _el$30;
+            _$effect((_$p) => _$setProp(_el$33, "fg", themeColor("muted"), _$p));
+            return _el$32;
           }
         })];
       }
@@ -1000,10 +1033,10 @@ function FooterSummary() {
       return summary() !== "";
     },
     get children() {
-      var _el$37 = _$createElement("text");
-      _$insert(_el$37, summary);
-      _$effect((_$p) => _$setProp(_el$37, "fg", failedCount() > 0 ? themeColor("error") : themeColor("running"), _$p));
-      return _el$37;
+      var _el$39 = _$createElement("text");
+      _$insert(_el$39, summary);
+      _$effect((_$p) => _$setProp(_el$39, "fg", failedCount() > 0 ? themeColor("error") : themeColor("running"), _$p));
+      return _el$39;
     }
   });
 }
