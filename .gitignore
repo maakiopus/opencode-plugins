@@ -19,3 +19,4 @@ secrets/
 .vscode/
 *.swp
 *.swo
+.backups/

@@ -49,7 +49,14 @@ import {
   selectionTarget,
 } from "./selection.js";
 import { THEME_TOKENS, resolveColor } from "./theme.js";
-import { categoryTag, statusSymbol, teamRows, type TeamContext, type TeamFilter, type TeamStatus } from "./team.js";
+import {
+  categoryTag,
+  statusSymbol,
+  teamRows,
+  type TeamContext,
+  type TeamFilter,
+  type TeamStatus,
+} from "./team.js";
 
 // The V2 `sidebar.content` slot publishes no width, so the row budget is a
 // constant sized to the sidebar's inner area (about 36 columns at the host
@@ -283,22 +290,6 @@ function globalCommands(): KeymapCommand[] {
       bind: false,
       palette: true,
       run: toggleExpanded,
-    },
-    {
-      id: `${PLUGIN_ID}.palette.team-filter`,
-      title: "Team: Toggle active/all filter",
-      group: "Team",
-      bind: false,
-      palette: true,
-      run: toggleTeamFilter,
-    },
-    {
-      id: `${PLUGIN_ID}.palette.team-monitor`,
-      title: "Team: Toggle management pane",
-      group: "Team",
-      bind: false,
-      palette: true,
-      run: toggleTeamExpanded,
     },
   ];
 }
@@ -584,6 +575,7 @@ function SidebarSubagents(props: { sessionID: string }) {
 }
 
 const MAX_TEAM_ROWS = 6;
+const MAX_TEAM_ALL_ROWS = 16;
 
 function teamColor(status: TeamStatus): ColorInput {
   switch (status) {
@@ -606,7 +598,10 @@ function SidebarTeam(props: { sessionID: string }) {
   const rows = createMemo(() =>
     teamRows(context as unknown as TeamContext, props.sessionID, filter()),
   );
-  const visible = createMemo(() => rows().slice(0, MAX_TEAM_ROWS));
+  const visible = createMemo(() =>
+    filter() === "active" ? rows().slice(0, MAX_TEAM_ROWS) : rows().slice(0, MAX_TEAM_ALL_ROWS),
+  );
+  const hidden = createMemo(() => rows().length - visible().length);
   const counts = createMemo(() => {
     let running = 0;
     let blocked = 0;
@@ -618,7 +613,6 @@ function SidebarTeam(props: { sessionID: string }) {
     }
     return { running, blocked, inbox };
   });
-  const [hoveredID, setTeamHovered] = createSignal<string | undefined>(undefined);
   const synced = new Set<string>();
   createEffect(() => {
     const store = context.data.session as unknown as {
@@ -633,38 +627,6 @@ function SidebarTeam(props: { sessionID: string }) {
     }
   });
 
-  async function archiveSession(row: { id: string; title: string }): Promise<void> {
-    const ok = await context.ui.dialog.confirm({
-      title: "Archive team session?",
-      message: row.title,
-    });
-    if (!ok) return;
-    try {
-      await context.client.session.update({ sessionID: row.id, archived: true });
-      context.data.session.invalidate(row.id);
-      context.ui.toast.show({ title: "Archived", message: row.title, variant: "success" });
-    } catch {
-      context.ui.toast.show({ title: "Archive failed", message: row.title, variant: "warning" });
-    }
-  }
-
-  async function messageSession(row: { id: string; title: string }): Promise<void> {
-    const text = await context.ui.dialog.prompt({
-      title: `Message ${row.title}`,
-      placeholder: "Message for this session",
-    });
-    if (!text?.trim()) return;
-    try {
-      await context.client.session.prompt({
-        sessionID: row.id,
-        text: `[agent-message from ${props.sessionID}] ${text.trim()}`,
-      });
-      context.ui.toast.show({ title: "Message sent", message: row.title, variant: "success" });
-    } catch {
-      context.ui.toast.show({ title: "Message failed", message: row.title, variant: "warning" });
-    }
-  }
-
   return (
     <box flexDirection="column">
       <box flexDirection="row" onMouseDown={toggleTeamExpanded}>
@@ -674,15 +636,7 @@ function SidebarTeam(props: { sessionID: string }) {
         <Show when={rows().length > 0}>
           <text fg={themeColor("muted")}>{` ${rows().length}`}</text>
         </Show>
-        <Show when={filter() === "all"}>
-          <text fg={themeColor("stale")}>{" [all]"}</text>
-        </Show>
       </box>
-      <Show when={state.prefs?.teamExpanded}>
-        <box onMouseDown={toggleTeamFilter}>
-          <text fg={themeColor("muted")}>{`  filter: ${filter()} (click)`}</text>
-        </box>
-      </Show>
       <Show when={counts().running > 0 || counts().blocked > 0 || counts().inbox > 0}>
         <box flexDirection="row">
           <Show when={counts().running > 0}>
@@ -699,16 +653,11 @@ function SidebarTeam(props: { sessionID: string }) {
       <Show when={state.prefs?.teamExpanded}>
         <For each={visible()}>
           {(row) => {
-            const active = () => hoveredID() === row.id;
             const color = () => teamColor(row.status);
             const title = () => wrapLabel(row.title, LABEL_WIDTH - 8, 1)[0] ?? "";
             return (
               <box
                 flexDirection="row"
-                onMouseOver={() => setTeamHovered(row.id)}
-                onMouseOut={() => {
-                  if (untrack(hoveredID) === row.id) setTeamHovered(undefined);
-                }}
                 onMouseDown={(event: MouseEvent) => {
                   event.stopPropagation();
                   context.ui.router.navigate({
@@ -719,36 +668,20 @@ function SidebarTeam(props: { sessionID: string }) {
               >
                 <text fg={color()}>{` ${statusSymbol(row.status)} `}</text>
                 <text fg={themeColor("muted")}>{`${categoryTag(row.category)} `}</text>
-                <text fg={active() ? themeColor("header") : color()}>{title()}</text>
+                <text fg={color()}>{title()}</text>
                 <Show when={row.inbox > 0}>
                   <text fg={themeColor("selected")}>{` ✉${row.inbox}`}</text>
-                </Show>
-                <Show when={active()}>
-                  <box
-                    onMouseDown={(event: MouseEvent) => {
-                      event.stopPropagation();
-                      void messageSession(row);
-                    }}
-                  >
-                    <text fg={themeColor("selected")}>{" ✉"}</text>
-                  </box>
-                  <box
-                    onMouseDown={(event: MouseEvent) => {
-                      event.stopPropagation();
-                      void archiveSession(row);
-                    }}
-                  >
-                    <text fg={themeColor("error")}>{" ×"}</text>
-                  </box>
                 </Show>
               </box>
             );
           }}
         </For>
-        <Show when={rows().length > MAX_TEAM_ROWS}>
-          <text fg={themeColor("muted")}>
-            {`+${rows().length - MAX_TEAM_ROWS} more · /list-agents`}
-          </text>
+        <Show when={hidden() > 0 || filter() === "all"}>
+          <box onMouseDown={toggleTeamFilter}>
+            <text fg={themeColor("muted")}>
+              {filter() === "all" ? "  show less" : `  +${hidden()} view more`}
+            </text>
+          </box>
         </Show>
       </Show>
     </box>

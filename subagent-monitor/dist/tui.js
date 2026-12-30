@@ -481,22 +481,6 @@ function globalCommands() {
       bind: false,
       palette: true,
       run: toggleExpanded
-    },
-    {
-      id: `${PLUGIN_ID}.palette.team-filter`,
-      title: "Team: Toggle active/all filter",
-      group: "Team",
-      bind: false,
-      palette: true,
-      run: toggleTeamFilter
-    },
-    {
-      id: `${PLUGIN_ID}.palette.team-monitor`,
-      title: "Team: Toggle management pane",
-      group: "Team",
-      bind: false,
-      palette: true,
-      run: toggleTeamExpanded
     }
   ];
 }
@@ -819,6 +803,7 @@ function SidebarSubagents(props) {
   })();
 }
 var MAX_TEAM_ROWS = 6;
+var MAX_TEAM_ALL_ROWS = 16;
 function teamColor(status) {
   switch (status) {
     case "running":
@@ -837,7 +822,8 @@ function SidebarTeam(props) {
   const context = usePlugin();
   const filter = () => state.prefs?.teamFilter ?? "active";
   const rows = createMemo(() => teamRows(context, props.sessionID, filter()));
-  const visible = createMemo(() => rows().slice(0, MAX_TEAM_ROWS));
+  const visible = createMemo(() => filter() === "active" ? rows().slice(0, MAX_TEAM_ROWS) : rows().slice(0, MAX_TEAM_ALL_ROWS));
+  const hidden = createMemo(() => rows().length - visible().length);
   const counts = createMemo(() => {
     let running = 0;
     let blocked = 0;
@@ -853,7 +839,6 @@ function SidebarTeam(props) {
       inbox
     };
   });
-  const [hoveredID2, setTeamHovered] = createSignal(void 0);
   const synced = /* @__PURE__ */ new Set();
   createEffect(() => {
     const store = context.data.session;
@@ -864,55 +849,6 @@ function SidebarTeam(props) {
       store.form?.sync?.(row.id).catch(() => synced.delete(row.id));
     }
   });
-  async function archiveSession(row) {
-    const ok = await context.ui.dialog.confirm({
-      title: "Archive team session?",
-      message: row.title
-    });
-    if (!ok) return;
-    try {
-      await context.client.session.update({
-        sessionID: row.id,
-        archived: true
-      });
-      context.data.session.invalidate(row.id);
-      context.ui.toast.show({
-        title: "Archived",
-        message: row.title,
-        variant: "success"
-      });
-    } catch {
-      context.ui.toast.show({
-        title: "Archive failed",
-        message: row.title,
-        variant: "warning"
-      });
-    }
-  }
-  async function messageSession(row) {
-    const text = await context.ui.dialog.prompt({
-      title: `Message ${row.title}`,
-      placeholder: "Message for this session"
-    });
-    if (!text?.trim()) return;
-    try {
-      await context.client.session.prompt({
-        sessionID: row.id,
-        text: `[agent-message from ${props.sessionID}] ${text.trim()}`
-      });
-      context.ui.toast.show({
-        title: "Message sent",
-        message: row.title,
-        variant: "success"
-      });
-    } catch {
-      context.ui.toast.show({
-        title: "Message failed",
-        message: row.title,
-        variant: "warning"
-      });
-    }
-  }
   return (() => {
     var _el$22 = _$createElement("box"), _el$23 = _$createElement("box"), _el$24 = _$createElement("text");
     _$insertNode(_el$22, _el$23);
@@ -932,71 +868,47 @@ function SidebarTeam(props) {
         return _el$25;
       }
     }), null);
-    _$insert(_el$23, _$createComponent(Show, {
-      get when() {
-        return filter() === "all";
-      },
-      get children() {
-        var _el$26 = _$createElement("text");
-        _$insertNode(_el$26, _$createTextNode(` [all]`));
-        _$effect((_$p) => _$setProp(_el$26, "fg", themeColor("stale"), _$p));
-        return _el$26;
-      }
-    }), null);
-    _$insert(_el$22, _$createComponent(Show, {
-      get when() {
-        return state.prefs?.teamExpanded;
-      },
-      get children() {
-        var _el$28 = _$createElement("box"), _el$29 = _$createElement("text");
-        _$insertNode(_el$28, _el$29);
-        _$setProp(_el$28, "onMouseDown", toggleTeamFilter);
-        _$insert(_el$29, () => `  filter: ${filter()} (click)`);
-        _$effect((_$p) => _$setProp(_el$29, "fg", themeColor("muted"), _$p));
-        return _el$28;
-      }
-    }), null);
     _$insert(_el$22, _$createComponent(Show, {
       get when() {
         return counts().running > 0 || counts().blocked > 0 || counts().inbox > 0;
       },
       get children() {
-        var _el$30 = _$createElement("box");
-        _$setProp(_el$30, "flexDirection", "row");
-        _$insert(_el$30, _$createComponent(Show, {
+        var _el$26 = _$createElement("box");
+        _$setProp(_el$26, "flexDirection", "row");
+        _$insert(_el$26, _$createComponent(Show, {
           get when() {
             return counts().running > 0;
           },
           get children() {
-            var _el$31 = _$createElement("text");
-            _$insert(_el$31, () => `\u25CF ${counts().running} run`);
-            _$effect((_$p) => _$setProp(_el$31, "fg", themeColor("running"), _$p));
-            return _el$31;
+            var _el$27 = _$createElement("text");
+            _$insert(_el$27, () => `\u25CF ${counts().running} run`);
+            _$effect((_$p) => _$setProp(_el$27, "fg", themeColor("running"), _$p));
+            return _el$27;
           }
         }), null);
-        _$insert(_el$30, _$createComponent(Show, {
+        _$insert(_el$26, _$createComponent(Show, {
           get when() {
             return counts().blocked > 0;
           },
           get children() {
-            var _el$32 = _$createElement("text");
-            _$insert(_el$32, () => ` ! ${counts().blocked} wait`);
-            _$effect((_$p) => _$setProp(_el$32, "fg", themeColor("stale"), _$p));
-            return _el$32;
+            var _el$28 = _$createElement("text");
+            _$insert(_el$28, () => ` ! ${counts().blocked} wait`);
+            _$effect((_$p) => _$setProp(_el$28, "fg", themeColor("stale"), _$p));
+            return _el$28;
           }
         }), null);
-        _$insert(_el$30, _$createComponent(Show, {
+        _$insert(_el$26, _$createComponent(Show, {
           get when() {
             return counts().inbox > 0;
           },
           get children() {
-            var _el$33 = _$createElement("text");
-            _$insert(_el$33, () => ` \u2709 ${counts().inbox}`);
-            _$effect((_$p) => _$setProp(_el$33, "fg", themeColor("selected"), _$p));
-            return _el$33;
+            var _el$29 = _$createElement("text");
+            _$insert(_el$29, () => ` \u2709 ${counts().inbox}`);
+            _$effect((_$p) => _$setProp(_el$29, "fg", themeColor("selected"), _$p));
+            return _el$29;
           }
         }), null);
-        return _el$30;
+        return _el$26;
       }
     }), null);
     _$insert(_el$22, _$createComponent(Show, {
@@ -1009,91 +921,63 @@ function SidebarTeam(props) {
             return visible();
           },
           children: (row) => {
-            const active = () => hoveredID2() === row.id;
             const color = () => teamColor(row.status);
             const title = () => wrapLabel(row.title, LABEL_WIDTH - 8, 1)[0] ?? "";
             return (() => {
-              var _el$35 = _$createElement("box"), _el$36 = _$createElement("text"), _el$37 = _$createElement("text"), _el$38 = _$createElement("text");
-              _$insertNode(_el$35, _el$36);
-              _$insertNode(_el$35, _el$37);
-              _$insertNode(_el$35, _el$38);
-              _$setProp(_el$35, "flexDirection", "row");
-              _$setProp(_el$35, "onMouseOver", () => setTeamHovered(row.id));
-              _$setProp(_el$35, "onMouseOut", () => {
-                if (untrack(hoveredID2) === row.id) setTeamHovered(void 0);
-              });
-              _$setProp(_el$35, "onMouseDown", (event) => {
+              var _el$32 = _$createElement("box"), _el$33 = _$createElement("text"), _el$34 = _$createElement("text"), _el$35 = _$createElement("text");
+              _$insertNode(_el$32, _el$33);
+              _$insertNode(_el$32, _el$34);
+              _$insertNode(_el$32, _el$35);
+              _$setProp(_el$32, "flexDirection", "row");
+              _$setProp(_el$32, "onMouseDown", (event) => {
                 event.stopPropagation();
                 context.ui.router.navigate({
                   type: "session",
                   sessionID: row.id
                 });
               });
-              _$insert(_el$36, () => ` ${statusSymbol(row.status)} `);
-              _$insert(_el$37, () => `${categoryTag(row.category)} `);
-              _$insert(_el$38, title);
-              _$insert(_el$35, _$createComponent(Show, {
+              _$insert(_el$33, () => ` ${statusSymbol(row.status)} `);
+              _$insert(_el$34, () => `${categoryTag(row.category)} `);
+              _$insert(_el$35, title);
+              _$insert(_el$32, _$createComponent(Show, {
                 get when() {
                   return row.inbox > 0;
                 },
                 get children() {
-                  var _el$39 = _$createElement("text");
-                  _$insert(_el$39, () => ` \u2709${row.inbox}`);
-                  _$effect((_$p) => _$setProp(_el$39, "fg", themeColor("selected"), _$p));
-                  return _el$39;
-                }
-              }), null);
-              _$insert(_el$35, _$createComponent(Show, {
-                get when() {
-                  return active();
-                },
-                get children() {
-                  return [(() => {
-                    var _el$40 = _$createElement("box"), _el$41 = _$createElement("text");
-                    _$insertNode(_el$40, _el$41);
-                    _$setProp(_el$40, "onMouseDown", (event) => {
-                      event.stopPropagation();
-                      void messageSession(row);
-                    });
-                    _$insertNode(_el$41, _$createTextNode(` \u2709`));
-                    _$effect((_$p) => _$setProp(_el$41, "fg", themeColor("selected"), _$p));
-                    return _el$40;
-                  })(), (() => {
-                    var _el$43 = _$createElement("box"), _el$44 = _$createElement("text");
-                    _$insertNode(_el$43, _el$44);
-                    _$setProp(_el$43, "onMouseDown", (event) => {
-                      event.stopPropagation();
-                      void archiveSession(row);
-                    });
-                    _$insertNode(_el$44, _$createTextNode(` \xD7`));
-                    _$effect((_$p) => _$setProp(_el$44, "fg", themeColor("error"), _$p));
-                    return _el$43;
-                  })()];
+                  var _el$36 = _$createElement("text");
+                  _$insert(_el$36, () => ` \u2709${row.inbox}`);
+                  _$effect((_$p) => _$setProp(_el$36, "fg", themeColor("selected"), _$p));
+                  return _el$36;
                 }
               }), null);
               _$effect((_p$) => {
-                var _v$1 = color(), _v$10 = themeColor("muted"), _v$11 = active() ? themeColor("header") : color();
-                _v$1 !== _p$.e && (_p$.e = _$setProp(_el$36, "fg", _v$1, _p$.e));
-                _v$10 !== _p$.t && (_p$.t = _$setProp(_el$37, "fg", _v$10, _p$.t));
-                _v$11 !== _p$.a && (_p$.a = _$setProp(_el$38, "fg", _v$11, _p$.a));
+                var _v$1 = color(), _v$10 = themeColor("muted"), _v$11 = color();
+                _v$1 !== _p$.e && (_p$.e = _$setProp(_el$33, "fg", _v$1, _p$.e));
+                _v$10 !== _p$.t && (_p$.t = _$setProp(_el$34, "fg", _v$10, _p$.t));
+                _v$11 !== _p$.a && (_p$.a = _$setProp(_el$35, "fg", _v$11, _p$.a));
                 return _p$;
               }, {
                 e: void 0,
                 t: void 0,
                 a: void 0
               });
-              return _el$35;
+              return _el$32;
             })();
           }
         }), _$createComponent(Show, {
           get when() {
-            return rows().length > MAX_TEAM_ROWS;
+            return hidden() > 0 || filter() === "all";
           },
           get children() {
-            var _el$34 = _$createElement("text");
-            _$insert(_el$34, () => `+${rows().length - MAX_TEAM_ROWS} more \xB7 /list-agents`);
-            _$effect((_$p) => _$setProp(_el$34, "fg", themeColor("muted"), _$p));
-            return _el$34;
+            var _el$30 = _$createElement("box"), _el$31 = _$createElement("text");
+            _$insertNode(_el$30, _el$31);
+            _$setProp(_el$30, "onMouseDown", toggleTeamFilter);
+            _$insert(_el$31, (() => {
+              var _c$ = _$memo(() => filter() === "all");
+              return () => _c$() ? "  show less" : `  +${hidden()} view more`;
+            })());
+            _$effect((_$p) => _$setProp(_el$31, "fg", themeColor("muted"), _$p));
+            return _el$30;
           }
         })];
       }
@@ -1116,10 +1000,10 @@ function FooterSummary() {
       return summary() !== "";
     },
     get children() {
-      var _el$46 = _$createElement("text");
-      _$insert(_el$46, summary);
-      _$effect((_$p) => _$setProp(_el$46, "fg", failedCount() > 0 ? themeColor("error") : themeColor("running"), _$p));
-      return _el$46;
+      var _el$37 = _$createElement("text");
+      _$insert(_el$37, summary);
+      _$effect((_$p) => _$setProp(_el$37, "fg", failedCount() > 0 ? themeColor("error") : themeColor("running"), _$p));
+      return _el$37;
     }
   });
 }

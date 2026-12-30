@@ -10,8 +10,9 @@
 
 - Added `src/v2/team.ts` + `SidebarTeam` in `src/v2/tui.tsx`: collapsible `Team` section below `Subagents`.
 - Reads the same `context.data.session` store as `jabr/opencode-team-plugin`: parent, siblings, other roots in the same project, `blocked:permission`/`blocked:form`, status colors via `THEME_TOKENS`, and `inbox:N` badges.
-- `Prefs` gained `teamExpanded` (default true); first 6 rows shown, with a `+N more · /list-agents` hint.
-- `dist/tui.js` rebuilt; `vitest run` passes (224 tests).
+- `Prefs` gained `teamExpanded` (default true) and `teamFilter` (default `active`, hides stale/junk roots); first 6 active rows shown with a muted `+N view more` button to reveal up to 16 (`show less` to return).
+- Click header arrow to collapse/expand, click row to open session. No extra key bindings or hover buttons, so prompt typing (`a`, `m`, `enter`) is never intercepted.
+- `dist/tui.js` rebuilt; `vitest run` passes (225 tests).
 
 ## Build
 

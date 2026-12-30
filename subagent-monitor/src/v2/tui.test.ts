@@ -72,8 +72,8 @@ describe("V2 monitor keyboard registration", () => {
   it("keeps palette actions available without list focus", async () => {
     const monitor = await mountMonitor();
     const commands = monitor.global().commands!;
-    expect(commands.filter((command) => command.palette)).toHaveLength(5);
-    expect(commands.filter((command) => command.bind === false)).toHaveLength(4);
+    expect(commands.filter((command) => command.palette)).toHaveLength(3);
+    expect(commands.filter((command) => command.bind === false)).toHaveLength(2);
     expect(monitor.enabled()).toBe(false);
     commands.find((command) => command.id?.endsWith(".palette.history"))!.run();
     expect(monitor.prefs.showCompleted).toBe(true);
