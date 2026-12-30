@@ -6,7 +6,8 @@ Maintained local OpenCode plugin forks for `maakiopus`. Public repo — no secre
 
 | Directory | Upstream | Status | Load from |
 |---|---|---|---|
-| `subagent-monitor/` | [Joaquinvesapa/sub-agent-statusline](https://github.com/Joaquinvesapa/sub-agent-statusline) @ `b8132d3f` (v2.1.2) | Fork with collapsible TEAM section (family, status colors, inbox counts) | `cli.json` → `.../subagent-monitor/dist/tui.js` |
+| `subagent-monitor/` | [Joaquinvesapa/sub-agent-statusline](https://github.com/Joaquinvesapa/sub-agent-statusline) @ `b8132d3f` (v2.1.2) | Fork with collapsible TEAM section (family, status colors, inbox counts, width-adaptive) | `cli.json` → `.../subagent-monitor/dist/tui.js` |
+| `deepseek-hours/` | local original (`tui.tsx`) | Single-line sidebar peak/off-peak indicator when model contains `deepseek` | `cli.json` → `.../deepseek-hours` |
 | `dcp/` (submodule) | [maakiopus/opencode-dynamic-context-pruning](https://github.com/maakiopus/opencode-dynamic-context-pruning) (fork of [Tarquinen/opencode-dynamic-context-pruning](https://github.com/Tarquinen/opencode-dynamic-context-pruning)) | Pinned at `ebb182c`; own history and upstream PR path | `plugins/opencode-dcp` symlink in config repo |
 | `team-awareness/` | local original (`index.mjs`) | V2 prompt hook injects a bounded active-session team roster into session instructions | `opencode.json` → `.../team-awareness` |
 | `opencode-revert/` | local original (`tui.ts`) | Maintained here | `cli.json` → `.../opencode-revert/tui.ts` |
