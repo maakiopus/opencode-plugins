@@ -584,6 +584,7 @@ function SidebarSubagents(props: { sessionID: string }) {
       <Show when={focused()}>
         <text fg={subdued()}>{"j/k · enter · c · h/l · esc"}</text>
       </Show>
+      <text>{" "}</text>
       <SidebarTeam sessionID={props.sessionID} />
     </box>
   );

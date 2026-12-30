@@ -66,7 +66,7 @@ function DeepseekHours() {
             peak() ? PEAK_FALLBACK : OFF_PEAK_FALLBACK,
           )}
         >
-          {peak() ? "● Peak" : "● Off-peak"}
+          {peak() ? "● Peak Pricing!" : "● Off Peak Pricing!"}
         </text>
       </box>
     </Show>

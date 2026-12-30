@@ -3,8 +3,8 @@
 One-line sidebar indicator for DeepSeek peak/off-peak billing.
 
 - Shown only when the current model string contains `deepseek`.
-- `● Off-peak` (green) — half price.
-- `● Peak` (yellow) — full price.
+- `● Off Peak Pricing!` (green) — half price.
+- `● Peak Pricing!` (yellow) — full price.
 
 Schedule (UTC, from https://api-docs.deepseek.com/quick_start/pricing):
 
